@@ -220,7 +220,10 @@
             <!-- القسم الأيسر: سجل العمليات السابقة -->
             <div class="col-lg-8">
                 <div class="content-card p-4">
-                    <h4 class="mb-4 text-info">سجل العمليات السابقة (اضغط على أي عملية للتعديل أو الحذف)</h4>
+                    <h4 class="mb-4 text-info">
+                        سجل العمليات السابقة (اضغط على أي عملية
+                        {% if user_role == 'admin' %}للتعديل أو الحذف{% else %}للتعديل{% endif %})
+                    </h4>
                     <div class="table-responsive">
                         <table class="table table-dark-custom table-striped table-hover align-middle text-center">
                             <thead>
@@ -261,7 +264,7 @@
 
     </div>
 
-    <!-- نافذة منبثقة (Modal) للخيارات (تعديل / حذف) -->
+    <!-- نافذة منبثقة (Modal) للخيارات (تعديل / حذف للمدير فقط) -->
     <div class="modal fade" id="actionModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content" style="background-color: #1e293b; color: #fff; border: 1px solid #334155;">
@@ -275,9 +278,11 @@
                         <button type="button" class="btn btn-primary px-4 py-2 fw-bold" onclick="editTransaction()">
                             <i class="bi bi-pencil-square ms-1"></i> تعديل
                         </button>
+                        {% if user_role == 'admin' %}
                         <button type="button" class="btn btn-danger px-4 py-2 fw-bold" onclick="deleteTransaction()">
                             <i class="bi bi-trash-fill ms-1"></i> حذف
                         </button>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -347,7 +352,7 @@
         function deleteAgentDirect(agentName, event) {
             event.stopPropagation();
             if (confirm(`هل أنت متأكد من حذف الاسم "${agentName}" نهائياً من النظام؟`)) {
-                fetch(`/admin/agent/delete_by_name/${encodeURIComponent(agentName)}`, {
+                fetch(`/admin/agent/delete_by_name/${encodeURIComponent(agentName)}?user_id=${encodeURIComponent(currentUserId)}`, {
                     method: 'POST'
                 })
                 .then(response => response.json())
@@ -388,4 +393,4 @@
         }
     </script>
 </body>
-</html> 
+</html>

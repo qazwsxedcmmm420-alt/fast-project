@@ -104,7 +104,7 @@
                 <a href="{{ url_for('staff_dashboard', filter='debts') }}" class="text-decoration-none">
                     <div class="content-card filter-card p-3 h-100 position-relative {% if current_filter == 'debts' %}border-danger bg-secondary bg-opacity-25{% else %}border-danger{% endif %}">
                         <h6 class="text-danger fw-bold small mb-2"><i class="fa-solid fa-arrow-trend-down ms-1"></i>إجمالي الديون (السالبة) - انقر للتصفية</h6>
-                        <h3 class="fw-bold mb-0 {% if total_debts >= 0 %}text-positive{% else %}text-negative{% endif %}" style="direction: ltr; text-align: right;">${{ "{:,.1f}".format(total_debts) }}</h3>
+                        <h3 class="fw-bold text-negative mb-0" style="direction: ltr; text-align: right;">${{ "{:,.1f}".format(total_debts) }}</h3>
                     </div>
                 </a>
             </div>

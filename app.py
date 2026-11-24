@@ -521,8 +521,10 @@ def edit_transaction(index, user_id=None):
 @app.route("/admin/transaction/delete/<int:id>")
 def delete_transaction(index=None, id=None):
     trans_id = index if index is not None else id
-    if session.get("role") not in ["admin", "staff"]:
-        return redirect(url_for("admin_login"))
+    # صلاحية حذف العمليات متاحة للمدير (admin) فقط
+    if session.get("role") != "admin":
+        flash("صلاحية حذف العمليات متاحة للمدير فقط", "warning")
+        return redirect(request.referrer or url_for("staff_dashboard" if session.get("role") == "staff" else "admin"))
 
     trans = Transaction.query.get(trans_id)
     if trans:
@@ -570,7 +572,13 @@ def user_dashboard(user_id):
     trans_agents = [t.agent_name for t in u.transactions if t.agent_name]
     agent_names = list(dict.fromkeys(user_agents + trans_agents))
 
-    return render_template("user.html", user=user_info, transactions=user_transactions, agent_names=agent_names)
+    return render_template(
+        "user.html",
+        user=user_info,
+        transactions=user_transactions,
+        agent_names=agent_names,
+        user_role=session.get("role")
+    )
 
 # ----------------- 8. حساب المستخدم العادي (User View) -----------------
 @app.route("/my_account")
