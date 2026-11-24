@@ -35,6 +35,7 @@ class User(db.Model):
     profile_image = db.Column(db.String(255), default='')
     # ترتيب العمليات تنازلياً (الأحدث أولاً) تلقائياً
     transactions = db.relationship('Transaction', backref='user', lazy=True, cascade="all, delete-orphan", order_by="Transaction.date.desc()")
+    agents = db.relationship('Agent', backref='user', lazy=True, cascade="all, delete-orphan")
 
 class Transaction(db.Model):
     __tablename__ = 'transactions'
@@ -53,11 +54,12 @@ class Capital(db.Model):
     note = db.Column(db.String(255), default='رأس المال الأساسي')
     date = db.Column(db.DateTime, default=get_local_time)
 
-# نموذج مستقل لأسماء مسجلي العمليات (لحفظها وحذفها بشكل دائم وعبر كل الأجهزة)
+# نموذج مستقل لأسماء مسجلي العمليات مخصص لكل مستخدم على حدة
 class Agent(db.Model):
     __tablename__ = 'agents'
     id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100), unique=True, nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    name = db.Column(db.String(100), nullable=False)
     date = db.Column(db.DateTime, default=get_local_time)
 
 # إنشاء الجداول تلقائياً وإنشاء مدير افتراضي عند عدم وجوده
@@ -73,6 +75,12 @@ with app.app_context():
         
     try:
         db.session.execute(db.text("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user';"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+    try:
+        db.session.execute(db.text("ALTER TABLE agents ADD COLUMN user_id INT NULL;"))
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -390,7 +398,16 @@ def manage_agents():
     if session.get("role") not in ["admin", "staff"]:
         return redirect(url_for("admin_login"))
     
-    agents = Agent.query.order_by(Agent.date.desc()).all()
+    user_id_param = request.args.get("user_id", "").strip()
+    if user_id_param:
+        target_user = User.query.filter_by(user_id=user_id_param).first()
+        if target_user:
+            agents = Agent.query.filter_by(user_id=target_user.id).order_by(Agent.date.desc()).all()
+        else:
+            agents = []
+    else:
+        agents = Agent.query.order_by(Agent.date.desc()).all()
+
     return render_template("manage_agents.html", agents=agents)
 
 @app.route("/admin/agent/delete/<int:id>")
@@ -409,8 +426,15 @@ def delete_agent(id):
 def delete_agent_by_name(name):
     if session.get("role") not in ["admin", "staff"]:
         return {"success": False, "error": "Unauthorized"}, 403
-    
-    agent = Agent.query.filter_by(name=name).first()
+
+    target_user_id = request.args.get("user_id", "").strip()
+    query = Agent.query.filter_by(name=name)
+    if target_user_id:
+        target_user = User.query.filter_by(user_id=target_user_id).first()
+        if target_user:
+            query = query.filter_by(user_id=target_user.id)
+
+    agent = query.first()
     if agent:
         db.session.delete(agent)
         db.session.commit()
@@ -431,9 +455,9 @@ def add_transaction(user_id):
             agent_name = session.get("user_name", "المسؤول")
             
         if agent_name:
-            existing_agent = Agent.query.filter_by(name=agent_name).first()
+            existing_agent = Agent.query.filter_by(user_id=u.id, name=agent_name).first()
             if not existing_agent:
-                new_agent = Agent(name=agent_name)
+                new_agent = Agent(user_id=u.id, name=agent_name)
                 db.session.add(new_agent)
                 db.session.commit()
             
@@ -473,8 +497,8 @@ def edit_transaction(index, user_id=None):
         new_agent = request.form.get("agent_name", trans.agent_name).strip()
         if new_agent:
             trans.agent_name = new_agent
-            if not Agent.query.filter_by(name=new_agent).first():
-                db.session.add(Agent(name=new_agent))
+            if not Agent.query.filter_by(user_id=trans.user_id, name=new_agent).first():
+                db.session.add(Agent(user_id=trans.user_id, name=new_agent))
                 
         amt_str = request.form.get("amount", "0").replace(",", "").strip()
         try:
@@ -541,7 +565,10 @@ def user_dashboard(user_id):
         "Balance": total_balance
     }
 
-    agent_names = [a.name for a in Agent.query.all()]
+    # جلب فقط أسماء مسجلي العمليات المخصصة لهذا المستخدم أو المرتبطة بعملياته
+    user_agents = [a.name for a in Agent.query.filter_by(user_id=u.id).all()]
+    trans_agents = [t.agent_name for t in u.transactions if t.agent_name]
+    agent_names = list(dict.fromkeys(user_agents + trans_agents))
 
     return render_template("user.html", user=user_info, transactions=user_transactions, agent_names=agent_names)
 
