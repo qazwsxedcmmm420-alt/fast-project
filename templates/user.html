@@ -16,6 +16,10 @@
             color: #38bdf8;
             font-weight: bold;
         }
+        .user-name-normal {
+            font-weight: normal !important;
+            font-style: normal !important;
+        }
         .content-card {
             background-color: #1e293b;
             border: 1px solid #334155;
@@ -152,7 +156,7 @@
                                 {% endif %}
                             </div>
                             <div>
-                                <h4 class="header-title mb-1">{{ user.Name }}</h4>
+                                <h4 class="header-title user-name-normal mb-1">{{ user.Name }}</h4>
                                 <span class="balance-label">المبلغ الكلي في الحساب</span>
                             </div>
                         </div>

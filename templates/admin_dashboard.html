@@ -48,6 +48,10 @@
         }
         .text-positive { color: #2ecc71 !important; }
         .text-negative { color: #e74c3c !important; }
+        .user-name-normal {
+            font-weight: normal !important;
+            font-style: normal !important;
+        }
         
         .stat-card {
             background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
@@ -221,7 +225,7 @@
                                             {% endif %}
                                         </div>
 
-                                        <h6 class="fw-bold mb-1 text-white text-truncate" title="{{ u.Name }}">{{ u.Name }}</h6>
+                                        <h6 class="user-name-normal mb-1 text-white text-truncate" title="{{ u.Name }}">{{ u.Name }}</h6>
                                         
                                         <div class="mb-3">
                                             <span class="badge bg-dark text-info border border-secondary px-2 py-1" style="font-size: 0.7rem; direction: ltr;">
