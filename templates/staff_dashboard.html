@@ -48,22 +48,38 @@
             font-weight: normal !important;
             font-style: normal !important;
         }
-        
-        /* تخصيص لعرض 5 بطاقات في السطر للشاشات الكبيرة */
-        @media (min-width: 992px) {
-            .col-custom-5 {
-                flex: 0 0 20%;
-                max-width: 20%;
+
+        /* صف واحد واضح لكل شفت (4 بطاقات في الصف للشاشات الكبيرة) */
+        @media (min-width: 1200px) {
+            .col-staff-shift {
+                flex: 0 0 25%;
+                max-width: 25%;
             }
         }
 
-        /* تصميم بطاقات المستخدمين */
+        .shift-section {
+            background-color: rgba(7, 10, 19, 0.55);
+            border: 1px solid #1e293b;
+            border-radius: 14px;
+            padding: 16px;
+        }
+        .shift-header-morning {
+            border-bottom: 1px solid rgba(250, 204, 21, 0.25);
+            padding-bottom: 10px;
+            margin-bottom: 14px;
+        }
+        .shift-header-evening {
+            border-bottom: 1px solid rgba(129, 140, 248, 0.25);
+            padding-bottom: 10px;
+            margin-bottom: 14px;
+        }
+
         .user-grid-card {
             background: linear-gradient(145deg, #111827 0%, #0f172a 100%);
             border: 1px solid #334155;
             border-radius: 16px;
-            padding: 20px 15px;
-            text-align: center;
+            padding: 16px 14px;
+            text-align: right;
             transition: all 0.3s ease;
             height: 100%;
             display: flex;
@@ -77,7 +93,13 @@
         .user-grid-card:hover {
             border-color: #38bdf8;
             box-shadow: 0 12px 35px rgba(56, 189, 248, 0.2);
-            transform: translateY(-5px);
+            transform: translateY(-4px);
+        }
+        .user-profile-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
         }
         .filter-card:hover {
             transform: translateY(-3px);
@@ -134,7 +156,7 @@
             </div>
         </div>
 
-        <!-- شبكة حسابات المستخدمين (5 بطاقات في السطر للشاشات الكبيرة) -->
+        <!-- عرض المستخدمين مقسم إلى قسمين واحد تحت الثاني (بدون أزرار تبديل الشفت للمسؤول) -->
         <div class="content-card p-4 mb-4">
             <h5 class="text-info mb-4 fw-bold fs-6">
                 <i class="fa-solid fa-users ms-1"></i> قائمة الحسابات (اختر حساباً لعرض عملياته وتسجيل عملية جديدة له)
@@ -145,51 +167,150 @@
                 {% endif %}
             </h5>
 
-            <div class="row g-3">
-                {% if users %}
-                    {% for u in users %}
-                    <!-- تم تعديل العرض ليصبح 5 بطاقات في السطر بالشاشات الكبيرة عبر col-custom-5 -->
-                    <div class="col-6 col-sm-4 col-md-3 col-custom-5">
-                        <a href="{{ url_for('user_dashboard', user_id=u.User_ID) }}" class="user-grid-card">
-                            <div class="w-100">
-                                <div class="mb-2 mt-1">
-                                    {% if u.Profile_Image %}
-                                        <img src="{{ url_for('static', filename='uploads/' + u.Profile_Image) }}" class="rounded-circle shadow" style="width: 55px; height: 55px; object-fit: cover; border: 2px solid #38bdf8;">
-                                    {% else %}
-                                        <div class="bg-secondary text-white rounded-circle d-inline-flex align-items-center justify-content-center shadow" style="width: 55px; height: 55px; border: 2px solid #334155;">
-                                            <i class="fa-solid fa-user fs-5"></i>
-                                        </div>
-                                    {% endif %}
-                                </div>
+            {% if users %}
+                {% set half = (users|length + 1) // 2 %}
 
-                                <h6 class="user-name-normal mb-2 text-white text-truncate" title="{{ u.Name }}">{{ u.Name }}</h6>
-                                
-                                <div class="py-1.5 px-2 rounded mb-2" style="background-color: #070a13; border: 1px solid #1e293b;">
-                                    <div class="text-muted mb-0.5" style="font-size: 0.65rem; font-weight: bold;">الرصيد / الدين</div>
-                                    <div class="fs-6 fw-bold" style="direction: ltr;">
-                                        <span class="{% if u.Balance >= 0 %}text-positive{% else %}text-negative{% endif %}">
-                                            ${{ "{:,.1f}".format(u.Balance) }}
-                                        </span>
+                <!-- القسم الأول: الشفت الصباحي -->
+                <div class="shift-section mb-4">
+                    <div class="d-flex justify-content-between align-items-center shift-header-morning">
+                        <h6 class="text-warning mb-0 fw-bold">
+                            <i class="fa-solid fa-sun ms-2"></i>الشفت الصباحي
+                        </h6>
+                        <span id="morning-count" class="badge bg-warning text-dark">0 حساب</span>
+                    </div>
+
+                    <div id="morning-shift-grid" class="row g-3">
+                        {% for u in users %}
+                        <div class="col-sm-6 col-md-4 col-staff-shift user-shift-item"
+                             data-user-id="{{ u.User_ID }}"
+                             data-default-shift="{% if loop.index0 < half %}morning{% else %}evening{% endif %}">
+                            <a href="{{ url_for('user_dashboard', user_id=u.User_ID) }}" class="user-grid-card">
+                                <div class="w-100">
+                                    <div class="user-profile-row">
+                                        {% if u.Profile_Image %}
+                                            <img src="{{ url_for('static', filename='uploads/' + u.Profile_Image) }}" class="rounded-circle shadow flex-shrink-0 shift-avatar" style="width: 46px; height: 46px; object-fit: cover; border: 2px solid #facc15;">
+                                        {% else %}
+                                            <div class="bg-secondary text-white rounded-circle d-inline-flex align-items-center justify-content-center shadow flex-shrink-0 shift-avatar" style="width: 46px; height: 46px; border: 2px solid #334155;">
+                                                <i class="fa-solid fa-user fs-6"></i>
+                                            </div>
+                                        {% endif %}
+                                        <div class="overflow-hidden">
+                                            <h6 class="user-name-normal mb-1 text-white text-truncate" title="{{ u.Name }}">{{ u.Name }}</h6>
+                                            <span class="badge bg-dark text-info border border-secondary px-2 py-0.5" style="font-size: 0.68rem; direction: ltr;">
+                                                ID: {{ u.User_ID }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="py-2 px-2 rounded mb-2 text-center" style="background-color: #070a13; border: 1px solid #1e293b;">
+                                        <div class="text-muted mb-0.5" style="font-size: 0.68rem; font-weight: bold;">الرصيد / الدين</div>
+                                        <div class="fs-6 fw-bold" style="direction: ltr;">
+                                            <span class="{% if u.Balance >= 0 %}text-positive{% else %}text-negative{% endif %}">
+                                                ${{ "{:,.1f}".format(u.Balance) }}
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div class="text-info small fw-bold mt-1" style="font-size: 0.75rem;">
-                                <i class="fa-solid fa-arrow-left ms-1"></i> فتح الحساب والعمليات
-                            </div>
-                        </a>
+                                <div class="text-info small fw-bold mt-1 text-center" style="font-size: 0.75rem;">
+                                    <i class="fa-solid fa-arrow-left ms-1"></i> فتح الحساب والعمليات
+                                </div>
+                            </a>
+                        </div>
+                        {% endfor %}
                     </div>
-                    {% endfor %}
-                {% else %}
-                    <div class="col-12 text-center text-muted py-4">
-                        <p class="mb-0">لا توجد حسابات مطابقة للفلتر المحدد</p>
+                    <div id="morning-empty" class="text-center text-muted py-3 small d-none">
+                        لا توجد حسابات في الشفت الصباحي حالياً
                     </div>
-                {% endif %}
-            </div>
+                </div>
+
+                <!-- القسم الثاني: الشفت المسائي / الليلي -->
+                <div class="shift-section">
+                    <div class="d-flex justify-content-between align-items-center shift-header-evening">
+                        <h6 class="mb-0 fw-bold" style="color: #818cf8;">
+                            <i class="fa-solid fa-moon ms-2"></i>الشفت المسائي / الليلي
+                        </h6>
+                        <span id="evening-count" class="badge bg-primary">0 حساب</span>
+                    </div>
+
+                    <div id="evening-shift-grid" class="row g-3"></div>
+                    <div id="evening-empty" class="text-center text-muted py-3 small d-none">
+                        لا توجد حسابات في الشفت المسائي / الليلي حالياً
+                    </div>
+                </div>
+            {% else %}
+                <div class="col-12 text-center text-muted py-4">
+                    <p class="mb-0">لا توجد حسابات مطابقة للفلتر المحدد</p>
+                </div>
+            {% endif %}
         </div>
 
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const SHIFT_STORAGE_KEY = 'admin_user_shifts_v1';
+
+        function getSavedShifts() {
+            try {
+                return JSON.parse(localStorage.getItem(SHIFT_STORAGE_KEY)) || {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function applyCardShiftStyle(cardEl, shift) {
+            const avatar = cardEl.querySelector('.shift-avatar');
+            if (avatar) {
+                avatar.style.borderColor = shift === 'morning' ? '#facc15' : '#818cf8';
+            }
+        }
+
+        function updateShiftCounters() {
+            const morningGrid = document.getElementById('morning-shift-grid');
+            const eveningGrid = document.getElementById('evening-shift-grid');
+            const morningEmpty = document.getElementById('morning-empty');
+            const eveningEmpty = document.getElementById('evening-empty');
+            const morningCount = document.getElementById('morning-count');
+            const eveningCount = document.getElementById('evening-count');
+
+            if (!morningGrid || !eveningGrid) return;
+
+            const mLen = morningGrid.querySelectorAll('.user-shift-item').length;
+            const eLen = eveningGrid.querySelectorAll('.user-shift-item').length;
+
+            morningCount.textContent = `${mLen} حساب`;
+            eveningCount.textContent = `${eLen} حساب`;
+
+            morningEmpty.classList.toggle('d-none', mLen > 0);
+            eveningEmpty.classList.toggle('d-none', eLen > 0);
+        }
+
+        function renderShiftsFromStorage() {
+            const morningGrid = document.getElementById('morning-shift-grid');
+            const eveningGrid = document.getElementById('evening-shift-grid');
+            if (!morningGrid || !eveningGrid) return;
+
+            const savedMap = getSavedShifts();
+            const items = Array.from(document.querySelectorAll('.user-shift-item'));
+
+            items.forEach(item => {
+                const userId = item.getAttribute('data-user-id');
+                const defaultShift = item.getAttribute('data-default-shift') || 'morning';
+                const targetShift = savedMap[userId] || defaultShift;
+
+                if (targetShift === 'evening') {
+                    eveningGrid.appendChild(item);
+                } else {
+                    morningGrid.appendChild(item);
+                }
+                applyCardShiftStyle(item, targetShift);
+            });
+
+            updateShiftCounters();
+        }
+
+        document.addEventListener('DOMContentLoaded', renderShiftsFromStorage);
+    </script>
 </body>
 </html>
