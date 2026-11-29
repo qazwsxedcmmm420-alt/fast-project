@@ -52,7 +52,32 @@
             font-weight: normal !important;
             font-style: normal !important;
         }
-        
+
+        /* صف واحد واضح لكل شفت (4 بطاقات في الصف داخل عمود الـ 9) */
+        @media (min-width: 1200px) {
+            .col-admin-shift {
+                flex: 0 0 25%;
+                max-width: 25%;
+            }
+        }
+
+        .shift-section {
+            background-color: rgba(7, 10, 19, 0.55);
+            border: 1px solid #1e293b;
+            border-radius: 14px;
+            padding: 16px;
+        }
+        .shift-header-morning {
+            border-bottom: 1px solid rgba(250, 204, 21, 0.25);
+            padding-bottom: 10px;
+            margin-bottom: 14px;
+        }
+        .shift-header-evening {
+            border-bottom: 1px solid rgba(129, 140, 248, 0.25);
+            padding-bottom: 10px;
+            margin-bottom: 14px;
+        }
+
         .stat-card {
             background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
             border: 1px solid #312e81;
@@ -79,8 +104,8 @@
             background: linear-gradient(145deg, #111827 0%, #0f172a 100%);
             border: 1px solid #334155;
             border-radius: 16px;
-            padding: 20px 15px;
-            text-align: center;
+            padding: 16px 14px;
+            text-align: right;
             transition: all 0.3s ease;
             height: 100%;
             display: flex;
@@ -94,9 +119,16 @@
         .user-grid-card:hover {
             border-color: #38bdf8;
             box-shadow: 0 12px 35px rgba(56, 189, 248, 0.2);
-            transform: translateY(-5px);
+            transform: translateY(-4px);
         }
-        
+        .user-profile-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding-left: 26px;
+        }
+
         .delete-btn-corner {
             position: absolute;
             top: 10px;
@@ -105,8 +137,8 @@
             color: #ef4444;
             border: none;
             border-radius: 50%;
-            width: 30px;
-            height: 30px;
+            width: 28px;
+            height: 28px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -183,7 +215,7 @@
                 </div>
             </div>
 
-            <!-- عرض المستخدمين -->
+            <!-- عرض المستخدمين مقسم إلى قسمين واحد تحت الثاني (شفت صباحي ثم شفت مسائي/ليلي) -->
             <div class="col-lg-9">
                 <div class="content-card p-4">
                     <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom border-secondary border-opacity-10">
@@ -201,61 +233,134 @@
                         {% endif %}
                     </div>
 
-                    <div class="row g-3">
-                        {% if users %}
-                            {% for u in users %}
-                            <div class="col-sm-6 col-md-4 col-xl-3">
-                                <a href="{{ url_for('user_dashboard', user_id=u.User_ID) }}" class="user-grid-card">
-                                    
-                                    <!-- زر الحذف المصحح -->
-                                    <button type="button" class="delete-btn-corner" 
-                                            onclick="event.preventDefault(); event.stopPropagation(); if(confirm('هل أنت متأكد من رغبتك في حذف هذا المستخدم نهائياً؟')) { window.location.href='{{ url_for('delete_user', id=u.DB_ID) }}'; }" 
-                                            title="حذف المستخدم">
-                                        <i class="fa-solid fa-trash-can fa-xs"></i>
-                                    </button>
+                    {% if users %}
+                        {% set half = (users|length + 1) // 2 %}
+                        {% set morning_users = users[:half] %}
+                        {% set evening_users = users[half:] %}
 
-                                    <div class="w-100">
-                                        <div class="mb-3 mt-1">
-                                            {% if u.Profile_Image %}
-                                                <img src="{{ url_for('static', filename='uploads/' + u.Profile_Image) }}" class="rounded-circle shadow" style="width: 65px; height: 65px; object-fit: cover; border: 2.5px solid #38bdf8;">
-                                            {% else %}
-                                                <div class="bg-secondary text-white rounded-circle d-inline-flex align-items-center justify-content-center shadow" style="width: 65px; height: 65px; border: 2.5px solid #334155;">
-                                                    <i class="fa-solid fa-user fs-4"></i>
+                        <!-- القسم الأول: الشفت الصباحي -->
+                        <div class="shift-section mb-4">
+                            <div class="d-flex justify-content-between align-items-center shift-header-morning">
+                                <h6 class="text-warning mb-0 fw-bold">
+                                    <i class="fa-solid fa-sun ms-2"></i>الشفت الصباحي
+                                </h6>
+                                <span class="badge bg-warning text-dark">{{ morning_users|length }} حساب</span>
+                            </div>
+
+                            <div class="row g-3">
+                                {% for u in morning_users %}
+                                <div class="col-sm-6 col-md-4 col-admin-shift">
+                                    <a href="{{ url_for('user_dashboard', user_id=u.User_ID) }}" class="user-grid-card">
+                                        
+                                        <button type="button" class="delete-btn-corner" 
+                                                onclick="event.preventDefault(); event.stopPropagation(); if(confirm('هل أنت متأكد من رغبتك في حذف هذا المستخدم نهائياً؟')) { window.location.href='{{ url_for('delete_user', id=u.DB_ID) }}'; }" 
+                                                title="حذف المستخدم">
+                                            <i class="fa-solid fa-trash-can fa-xs"></i>
+                                        </button>
+
+                                        <div class="w-100">
+                                            <div class="user-profile-row">
+                                                {% if u.Profile_Image %}
+                                                    <img src="{{ url_for('static', filename='uploads/' + u.Profile_Image) }}" class="rounded-circle shadow flex-shrink-0" style="width: 46px; height: 46px; object-fit: cover; border: 2px solid #facc15;">
+                                                {% else %}
+                                                    <div class="bg-secondary text-white rounded-circle d-inline-flex align-items-center justify-content-center shadow flex-shrink-0" style="width: 46px; height: 46px; border: 2px solid #334155;">
+                                                        <i class="fa-solid fa-user fs-6"></i>
+                                                    </div>
+                                                {% endif %}
+                                                <div class="overflow-hidden">
+                                                    <h6 class="user-name-normal mb-1 text-white text-truncate" title="{{ u.Name }}">{{ u.Name }}</h6>
+                                                    <span class="badge bg-dark text-info border border-secondary px-2 py-0.5" style="font-size: 0.68rem; direction: ltr;">
+                                                        ID: {{ u.User_ID }}
+                                                    </span>
                                                 </div>
-                                            {% endif %}
-                                        </div>
-
-                                        <h6 class="user-name-normal mb-1 text-white text-truncate" title="{{ u.Name }}">{{ u.Name }}</h6>
-                                        
-                                        <div class="mb-3">
-                                            <span class="badge bg-dark text-info border border-secondary px-2 py-1" style="font-size: 0.7rem; direction: ltr;">
-                                                ID: {{ u.User_ID }}
-                                            </span>
-                                        </div>
-                                        
-                                        <div class="py-2 px-2 rounded mb-2" style="background-color: #070a13; border: 1px solid #1e293b;">
-                                            <div class="text-muted mb-1" style="font-size: 0.7rem; font-weight: bold; letter-spacing: 0.5px;">الرصيد الكلي</div>
-                                            <div class="fs-6 fw-bold" style="direction: ltr;">
-                                                <span class="{% if u.Balance >= 0 %}text-positive{% else %}text-negative{% endif %}">
-                                                    ${{ "{:,.1f}".format(u.Balance) }}
-                                                </span>
+                                            </div>
+                                            
+                                            <div class="py-2 px-2 rounded mb-2 text-center" style="background-color: #070a13; border: 1px solid #1e293b;">
+                                                <div class="text-muted mb-1" style="font-size: 0.7rem; font-weight: bold; letter-spacing: 0.5px;">الرصيد الكلي</div>
+                                                <div class="fs-6 fw-bold" style="direction: ltr;">
+                                                    <span class="{% if u.Balance >= 0 %}text-positive{% else %}text-negative{% endif %}">
+                                                        ${{ "{:,.1f}".format(u.Balance) }}
+                                                    </span>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
 
-                                    <div class="text-info mt-1" style="font-size: 0.7rem;">
-                                        <i class="fa-solid fa-hand-pointer ms-1"></i> اضغط لإدارة الحساب
+                                        <div class="text-info mt-1 text-center" style="font-size: 0.72rem;">
+                                            <i class="fa-solid fa-hand-pointer ms-1"></i> اضغط لإدارة الحساب
+                                        </div>
+                                    </a>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <!-- القسم الثاني: الشفت المسائي / الليلي -->
+                        <div class="shift-section">
+                            <div class="d-flex justify-content-between align-items-center shift-header-evening">
+                                <h6 class="mb-0 fw-bold" style="color: #818cf8;">
+                                    <i class="fa-solid fa-moon ms-2"></i>الشفت المسائي / الليلي
+                                </h6>
+                                <span class="badge bg-primary">{{ evening_users|length }} حساب</span>
+                            </div>
+
+                            {% if evening_users %}
+                                <div class="row g-3">
+                                    {% for u in evening_users %}
+                                    <div class="col-sm-6 col-md-4 col-admin-shift">
+                                        <a href="{{ url_for('user_dashboard', user_id=u.User_ID) }}" class="user-grid-card">
+                                            
+                                            <button type="button" class="delete-btn-corner" 
+                                                    onclick="event.preventDefault(); event.stopPropagation(); if(confirm('هل أنت متأكد من رغبتك في حذف هذا المستخدم نهائياً؟')) { window.location.href='{{ url_for('delete_user', id=u.DB_ID) }}'; }" 
+                                                    title="حذف المستخدم">
+                                                <i class="fa-solid fa-trash-can fa-xs"></i>
+                                            </button>
+
+                                            <div class="w-100">
+                                                <div class="user-profile-row">
+                                                    {% if u.Profile_Image %}
+                                                        <img src="{{ url_for('static', filename='uploads/' + u.Profile_Image) }}" class="rounded-circle shadow flex-shrink-0" style="width: 46px; height: 46px; object-fit: cover; border: 2px solid #818cf8;">
+                                                    {% else %}
+                                                        <div class="bg-secondary text-white rounded-circle d-inline-flex align-items-center justify-content-center shadow flex-shrink-0" style="width: 46px; height: 46px; border: 2px solid #334155;">
+                                                            <i class="fa-solid fa-user fs-6"></i>
+                                                        </div>
+                                                    {% endif %}
+                                                    <div class="overflow-hidden">
+                                                        <h6 class="user-name-normal mb-1 text-white text-truncate" title="{{ u.Name }}">{{ u.Name }}</h6>
+                                                        <span class="badge bg-dark text-info border border-secondary px-2 py-0.5" style="font-size: 0.68rem; direction: ltr;">
+                                                            ID: {{ u.User_ID }}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                
+                                                <div class="py-2 px-2 rounded mb-2 text-center" style="background-color: #070a13; border: 1px solid #1e293b;">
+                                                    <div class="text-muted mb-1" style="font-size: 0.7rem; font-weight: bold; letter-spacing: 0.5px;">الرصيد الكلي</div>
+                                                    <div class="fs-6 fw-bold" style="direction: ltr;">
+                                                        <span class="{% if u.Balance >= 0 %}text-positive{% else %}text-negative{% endif %}">
+                                                            ${{ "{:,.1f}".format(u.Balance) }}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="text-info mt-1 text-center" style="font-size: 0.72rem;">
+                                                <i class="fa-solid fa-hand-pointer ms-1"></i> اضغط لإدارة الحساب
+                                            </div>
+                                        </a>
                                     </div>
-                                </a>
-                            </div>
-                            {% endfor %}
-                        {% else %}
-                            <div class="col-12 text-center text-muted py-5">
-                                <i class="fa-solid fa-box-open fs-1 mb-2 opacity-50"></i>
-                                <p class="mb-0">لا توجد بيانات مطابقة للعرض حالياً</p>
-                            </div>
-                        {% endif %}
-                    </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="text-center text-muted py-3 small">
+                                    لا توجد حسابات في الشفت المسائي / الليلي حالياً
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% else %}
+                        <div class="col-12 text-center text-muted py-5">
+                            <i class="fa-solid fa-box-open fs-1 mb-2 opacity-50"></i>
+                            <p class="mb-0">لا توجد بيانات مطابقة للعرض حالياً</p>
+                        </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
