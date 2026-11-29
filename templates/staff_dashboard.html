@@ -10,6 +10,7 @@
         :root {
             --bg-main: #070a13;
             --bg-card: #0f172a;
+            --bg-surface: #111827;
             --border-color: #1e293b;
             --text-main: #f8fafc;
             --text-muted: #94a3b8;
@@ -18,7 +19,7 @@
             background-color: var(--bg-main);
             color: var(--text-main);
             font-family: Tahoma, sans-serif;
-            padding: 15px;
+            padding: 16px;
         }
         .header-title {
             color: #38bdf8;
@@ -28,19 +29,8 @@
             background-color: var(--bg-card);
             border: 1px solid var(--border-color);
             border-radius: 14px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-            transition: all 0.3s ease;
-        }
-        .form-control, .form-select {
-            background-color: #070a13;
-            color: #fff;
-            border-color: var(--border-color);
-        }
-        .form-control:focus, .form-select:focus {
-            background-color: #070a13;
-            color: #fff;
-            border-color: #38bdf8;
-            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
         }
         .text-positive { color: #2ecc71 !important; }
         .text-negative { color: #e74c3c !important; }
@@ -49,7 +39,22 @@
             font-style: normal !important;
         }
 
-        /* صف واحد واضح لكل شفت (4 بطاقات في الصف للشاشات الكبيرة) */
+        /* بطاقات الإحصائيات والفلترة */
+        .filter-card {
+            cursor: pointer;
+        }
+        .filter-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+        }
+        .stat-amount {
+            direction: ltr;
+            text-align: left;
+            font-size: 1.45rem;
+            font-weight: bold;
+        }
+
+        /* شبكة 4 بطاقات متوازنة في الصف على الشاشات الكبيرة */
         @media (min-width: 1200px) {
             .col-staff-shift {
                 flex: 0 0 25%;
@@ -58,7 +63,7 @@
         }
 
         .shift-section {
-            background-color: rgba(7, 10, 19, 0.55);
+            background-color: rgba(7, 10, 19, 0.6);
             border: 1px solid #1e293b;
             border-radius: 14px;
             padding: 16px;
@@ -75,12 +80,12 @@
         }
 
         .user-grid-card {
-            background: linear-gradient(145deg, #111827 0%, #0f172a 100%);
-            border: 1px solid #334155;
-            border-radius: 16px;
-            padding: 16px 14px;
+            background: linear-gradient(155deg, var(--bg-surface) 0%, var(--bg-card) 100%);
+            border: 1px solid #2b3a52;
+            border-radius: 15px;
+            padding: 15px;
             text-align: right;
-            transition: all 0.3s ease;
+            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
             height: 100%;
             display: flex;
             flex-direction: column;
@@ -88,33 +93,37 @@
             position: relative;
             text-decoration: none !important;
             color: inherit !important;
-            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
         }
         .user-grid-card:hover {
             border-color: #38bdf8;
-            box-shadow: 0 12px 35px rgba(56, 189, 248, 0.2);
+            box-shadow: 0 12px 28px rgba(56, 189, 248, 0.16);
             transform: translateY(-4px);
         }
         .user-profile-row {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 11px;
             margin-bottom: 12px;
         }
-        .filter-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+        .user-balance-box {
+            background-color: #070a13;
+            border: 1px solid #1e293b;
+            border-radius: 10px;
+            padding: 9px 10px;
+            margin-bottom: 8px;
+            text-align: center;
         }
     </style>
 </head>
 <body>
     <div class="container-fluid" style="max-width: 1600px;">
-        
+
         <!-- رأس الصفحة الخاص بالمسؤول -->
-        <div class="d-flex justify-content-between align-items-center mb-4 p-3 content-card">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 p-3 content-card">
             <div>
                 <h4 class="header-title mb-1"><i class="fa-solid fa-user-shield ms-2"></i>لوحة تحكم المسؤول</h4>
-                <p class="text-muted mb-0 small">مرحباً بك، {{ session.get('user_name') }} - اضغط على أي حساب لعرض سجله الخاص وتسجيل العمليات له</p>
+                <p class="text-muted mb-0 small">مرحباً بك، {{ session.get('user_name') }} — اختر حساباً لعرض سجله الخاص وتسجيل العمليات له</p>
             </div>
             <div>
                 <a href="{{ url_for('logout') }}" class="btn btn-outline-danger btn-sm px-3">
@@ -124,48 +133,53 @@
         </div>
 
         <!-- قسم إحصائيات الديون والأرصدة القابلة للضغط والفلترة -->
-        <div class="row mb-4">
-            <!-- زر إجمالي الديون -->
-            <div class="col-md-4 mb-3">
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
                 <a href="{{ url_for('staff_dashboard', filter='debts') }}" class="text-decoration-none">
-                    <div class="content-card filter-card p-3 h-100 position-relative {% if current_filter == 'debts' %}border-danger bg-secondary bg-opacity-25{% else %}border-danger{% endif %}">
-                        <h6 class="text-danger fw-bold small mb-2"><i class="fa-solid fa-arrow-trend-down ms-1"></i>إجمالي الديون (السالبة) - انقر للتصفية</h6>
-                        <h3 class="fw-bold text-negative mb-0" style="direction: ltr; text-align: right;">${{ "{:,.1f}".format(total_debts) }}</h3>
+                    <div class="content-card filter-card p-3 h-100 {% if current_filter == 'debts' %}border-danger bg-danger bg-opacity-10{% endif %}" style="border-color: rgba(239, 68, 68, 0.45);">
+                        <div class="text-danger fw-bold small mb-2">
+                            <i class="fa-solid fa-arrow-trend-down ms-1"></i>إجمالي الديون (السالبة)
+                        </div>
+                        <div class="stat-amount text-negative">${{ "{:,.1f}".format(total_debts) }}</div>
                     </div>
                 </a>
             </div>
-            
-            <!-- زر إجمالي الأرصدة الموجبة -->
-            <div class="col-md-4 mb-3">
+
+            <div class="col-md-4">
                 <a href="{{ url_for('staff_dashboard', filter='positive') }}" class="text-decoration-none">
-                    <div class="content-card filter-card p-3 h-100 position-relative {% if current_filter == 'positive' %}border-success bg-secondary bg-opacity-25{% else %}border-success{% endif %}">
-                        <h6 class="text-success fw-bold small mb-2"><i class="fa-solid fa-arrow-trend-up ms-1"></i>إجمالي الأرصدة الموجبة - انقر للتصفية</h6>
-                        <h3 class="fw-bold text-positive mb-0" style="direction: ltr; text-align: right;">${{ "{:,.1f}".format(total_positive_balances) }}</h3>
+                    <div class="content-card filter-card p-3 h-100 {% if current_filter == 'positive' %}border-success bg-success bg-opacity-10{% endif %}" style="border-color: rgba(46, 204, 113, 0.45);">
+                        <div class="text-success fw-bold small mb-2">
+                            <i class="fa-solid fa-arrow-trend-up ms-1"></i>إجمالي الأرصدة الموجبة
+                        </div>
+                        <div class="stat-amount text-positive">${{ "{:,.1f}".format(total_positive_balances) }}</div>
                     </div>
                 </a>
             </div>
-            
-            <!-- زر الفرق الإجمالي (عرض الكل) -->
-            <div class="col-md-4 mb-3">
+
+            <div class="col-md-4">
                 <a href="{{ url_for('staff_dashboard') }}" class="text-decoration-none">
-                    <div class="content-card filter-card p-3 h-100 position-relative {% if current_filter == 'all' or not current_filter %}border-info bg-secondary bg-opacity-25{% else %}border-info{% endif %}">
-                        <h6 class="text-info fw-bold small mb-2"><i class="fa-solid fa-scale-balanced ms-1"></i>الفرق الإجمالي (عرض الكل)</h6>
-                        <h3 class="fw-bold mb-0" style="direction: ltr; text-align: right; color: #38bdf8 !important;">${{ "{:,.1f}".format(net_balance) }}</h3>
+                    <div class="content-card filter-card p-3 h-100 {% if current_filter == 'all' or not current_filter %}border-info bg-info bg-opacity-10{% endif %}" style="border-color: rgba(56, 189, 248, 0.45);">
+                        <div class="text-info fw-bold small mb-2">
+                            <i class="fa-solid fa-scale-balanced ms-1"></i>الفرق الإجمالي (عرض الكل)
+                        </div>
+                        <div class="stat-amount text-info">${{ "{:,.1f}".format(net_balance) }}</div>
                     </div>
                 </a>
             </div>
         </div>
 
-        <!-- عرض المستخدمين مقسم إلى قسمين واحد تحت الثاني (بدون أزرار تبديل الشفت للمسؤول) -->
+        <!-- عرض المستخدمين مقسم إلى قسمين واحد تحت الثاني -->
         <div class="content-card p-4 mb-4">
-            <h5 class="text-info mb-4 fw-bold fs-6">
-                <i class="fa-solid fa-users ms-1"></i> قائمة الحسابات (اختر حساباً لعرض عملياته وتسجيل عملية جديدة له)
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom border-secondary border-opacity-10">
+                <h5 class="text-info mb-0 fw-bold fs-6">
+                    <i class="fa-solid fa-users ms-1"></i> قائمة الحسابات
+                </h5>
                 {% if current_filter == 'debts' %}
-                    <span class="badge bg-danger ms-2">فلتر: الحسابات المدينة فقط</span>
+                    <span class="badge bg-danger px-3 py-2">فلتر: الحسابات المدينة فقط</span>
                 {% elif current_filter == 'positive' %}
-                    <span class="badge bg-success ms-2">فلتر: الأرصدة الموجبة فقط</span>
+                    <span class="badge bg-success px-3 py-2">فلتر: الأرصدة الموجبة فقط</span>
                 {% endif %}
-            </h5>
+            </div>
 
             {% if users %}
                 {% set half = (users|length + 1) // 2 %}
@@ -188,9 +202,12 @@
                                 <div class="w-100">
                                     <div class="user-profile-row">
                                         {% if u.Profile_Image %}
-                                            <img src="{{ url_for('static', filename='uploads/' + u.Profile_Image) }}" class="rounded-circle shadow flex-shrink-0 shift-avatar" style="width: 46px; height: 46px; object-fit: cover; border: 2px solid #facc15;">
+                                            <img src="{{ url_for('static', filename='uploads/' + u.Profile_Image) }}"
+                                                 class="rounded-circle shadow flex-shrink-0 shift-avatar"
+                                                 style="width: 46px; height: 46px; object-fit: cover; border: 2px solid #facc15;">
                                         {% else %}
-                                            <div class="bg-secondary text-white rounded-circle d-inline-flex align-items-center justify-content-center shadow flex-shrink-0 shift-avatar" style="width: 46px; height: 46px; border: 2px solid #334155;">
+                                            <div class="bg-secondary text-white rounded-circle d-inline-flex align-items-center justify-content-center shadow flex-shrink-0 shift-avatar"
+                                                 style="width: 46px; height: 46px; border: 2px solid #334155;">
                                                 <i class="fa-solid fa-user fs-6"></i>
                                             </div>
                                         {% endif %}
@@ -201,9 +218,9 @@
                                             </span>
                                         </div>
                                     </div>
-                                    
-                                    <div class="py-2 px-2 rounded mb-2 text-center" style="background-color: #070a13; border: 1px solid #1e293b;">
-                                        <div class="text-muted mb-0.5" style="font-size: 0.68rem; font-weight: bold;">الرصيد / الدين</div>
+
+                                    <div class="user-balance-box">
+                                        <div class="text-muted mb-1" style="font-size: 0.68rem;">الرصيد / الدين</div>
                                         <div class="fs-6 fw-bold" style="direction: ltr;">
                                             <span class="{% if u.Balance >= 0 %}text-positive{% else %}text-negative{% endif %}">
                                                 ${{ "{:,.1f}".format(u.Balance) }}
@@ -212,7 +229,7 @@
                                     </div>
                                 </div>
 
-                                <div class="text-info small fw-bold mt-1 text-center" style="font-size: 0.75rem;">
+                                <div class="text-info small mt-1 text-center" style="font-size: 0.74rem;">
                                     <i class="fa-solid fa-arrow-left ms-1"></i> فتح الحساب والعمليات
                                 </div>
                             </a>
@@ -239,7 +256,7 @@
                     </div>
                 </div>
             {% else %}
-                <div class="col-12 text-center text-muted py-4">
+                <div class="text-center text-muted py-4">
                     <p class="mb-0">لا توجد حسابات مطابقة للفلتر المحدد</p>
                 </div>
             {% endif %}
