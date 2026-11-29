@@ -1,7 +1,9 @@
 import os
 import csv
 import io
+import base64
 from datetime import datetime, timedelta
+import requests
 from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, flash, Response
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.utils import secure_filename
@@ -30,9 +32,9 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.String(50), unique=True, nullable=False)
     name = db.Column(db.String(100), nullable=False)
-    password = db.Column(db.String(200), nullable=False, default='') # كلمة المرور المشفرة
-    role = db.Column(db.String(20), nullable=False, default='user')  # 'admin' (مدير), 'staff' (مسؤول), 'user' (مستخدم)
-    profile_image = db.Column(db.String(255), default='')
+    password = db.Column(db.String(200), nullable=False, default='')  # كلمة المرور المشفرة
+    role = db.Column(db.String(20), nullable=False, default='user')    # 'admin' (مدير), 'staff' (مسؤول), 'user' (مستخدم)
+    profile_image = db.Column(db.Text, default='')
     # ترتيب العمليات تنازلياً (الأحدث أولاً) تلقائياً
     transactions = db.relationship('Transaction', backref='user', lazy=True, cascade="all, delete-orphan", order_by="Transaction.date.desc()")
     agents = db.relationship('Agent', backref='user', lazy=True, cascade="all, delete-orphan")
@@ -65,16 +67,22 @@ class Agent(db.Model):
 # إنشاء الجداول تلقائياً وإنشاء مدير افتراضي عند عدم وجوده
 with app.app_context():
     db.create_all()
-    
+
     # إضافة الأعمدة تلقائياً إذا كانت مفقودة في قاعدة البيانات القديمة
     try:
         db.session.execute(db.text("ALTER TABLE users ADD COLUMN password VARCHAR(200) NOT NULL DEFAULT '';"))
         db.session.commit()
     except Exception:
         db.session.rollback()
-        
+
     try:
         db.session.execute(db.text("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user';"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+    try:
+        db.session.execute(db.text("ALTER TABLE users MODIFY COLUMN profile_image TEXT;"))
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -84,7 +92,7 @@ with app.app_context():
         db.session.commit()
     except Exception:
         db.session.rollback()
-    
+
     # التحقق من وجود مدير أساسي، وإذا لم يوجد يتم إنشاؤه تلقائياً
     admin_exists = User.query.filter_by(role='admin').first()
     if not admin_exists:
@@ -110,7 +118,7 @@ def user_login():
     if request.method == "POST":
         user_id = request.form.get("user_id", "").strip()
         u = User.query.filter_by(user_id=user_id).first()
-        
+
         if u and u.role == "user":
             session["user_db_id"] = u.id
             session["user_id"] = u.user_id
@@ -119,7 +127,7 @@ def user_login():
             return redirect(url_for("my_account"))
         else:
             return render_template("login.html", error="معرف الحساب غير موجود أو غير مخصص للمستخدمين")
-            
+
     return render_template("login.html")
 
 # --- 2. دخول المسؤول والموظف (ID + Password) ---
@@ -128,22 +136,22 @@ def admin_login():
     if request.method == "POST":
         user_id = request.form.get("user_id", "").strip()
         password = request.form.get("password", "").strip()
-        
+
         u = User.query.filter_by(user_id=user_id).first()
-        
+
         if u and check_password_hash(u.password, password) and u.role in ["admin", "staff"]:
             session["user_db_id"] = u.id
             session["user_id"] = u.user_id
             session["user_name"] = u.name
             session["role"] = u.role
-            
+
             if u.role == "admin":
                 return redirect(url_for("admin"))
             else:
                 return redirect(url_for("staff_dashboard"))
         else:
             return render_template("admin_login.html", error="معرف الحساب أو كلمة المرور غير صحيحة")
-            
+
     return render_template("admin_login.html")
 
 @app.route("/logout")
@@ -180,10 +188,10 @@ def get_processed_users():
 def admin():
     if session.get("role") != "admin":
         return redirect(url_for("admin_login"))
-    
+
     filter_type = request.args.get("filter", "all")
     all_users_list = get_processed_users()
-    
+
     # تصفية المستخدمين بناءً على الفلتر المطلوب
     if filter_type == "debts":
         users_list = [u for u in all_users_list if u['Balance'] < 0]
@@ -191,17 +199,17 @@ def admin():
         users_list = [u for u in all_users_list if u['Balance'] > 0]
     else:
         users_list = all_users_list
-    
+
     total_debts = sum(u['Balance'] for u in all_users_list if u['Balance'] < 0)
     total_positive_balances = sum(u['Balance'] for u in all_users_list if u['Balance'] > 0)
-    
+
     net_balance = total_positive_balances + total_debts
     base_capital = db.session.query(db.func.sum(Capital.amount)).scalar() or 0.0
     total_capital = base_capital
 
     return render_template(
-        "admin_dashboard.html", 
-        users=users_list, 
+        "admin_dashboard.html",
+        users=users_list,
         total_debts=total_debts,
         total_positive_balances=total_positive_balances,
         net_balance=net_balance,
@@ -220,31 +228,31 @@ def admin_debts():
 def backup_database():
     if session.get("role") != "admin":
         return redirect(url_for("admin_login"))
-    
+
     output = io.StringIO()
     output.write('\ufeff')
     writer = csv.writer(output)
-    
+
     writer.writerow(['--- سجل المعاملات والعمليات ---'])
     writer.writerow(['Transaction ID', 'User ID (Username)', 'Client Name', 'Agent Name', 'Transaction Type', 'Amount', 'Date'])
-    
+
     transactions = Transaction.query.all()
     for t in transactions:
         client = User.query.get(t.user_id)
         client_id = client.user_id if client else "Unknown"
         client_name = client.name if client else "Unknown"
         writer.writerow([t.id, client_id, client_name, t.agent_name, t.trans_type, t.amount, t.date])
-    
+
     writer.writerow([])
-    
+
     writer.writerow(['--- سجل رأس المال ---'])
     writer.writerow(['Capital ID', 'Amount', 'Note', 'Date'])
     capitals = Capital.query.all()
     for c in capitals:
         writer.writerow([c.id, c.amount, c.note, c.date])
-        
+
     output.seek(0)
-    
+
     return Response(
         output.getvalue(),
         mimetype="text/csv",
@@ -255,29 +263,29 @@ def backup_database():
 def add_capital():
     if session.get("role") != "admin":
         return redirect(url_for("admin_login"))
-        
+
     amt_str = request.form.get("capital_amount", "0").replace(",", "").strip()
     note = request.form.get("capital_note", "رأس المال الأساسي").strip()
-    
+
     try:
         amount = float(amt_str)
     except ValueError:
         amount = 0.0
-        
+
     if amount != 0:
         new_capital = Capital(amount=amount, note=note)
         db.session.add(new_capital)
         db.session.commit()
-        
+
     return redirect(url_for("admin_capital_log"))
 
 @app.route("/admin/capital-log")
 def admin_capital_log():
     if session.get("role") != "admin":
         return redirect(url_for("admin_login"))
-    
+
     capital_transactions = Capital.query.order_by(Capital.date.desc()).all()
-    
+
     formatted_transactions = []
     for c in capital_transactions:
         formatted_transactions.append({
@@ -287,26 +295,26 @@ def admin_capital_log():
             "Amount": c.amount,
             "Date": c.date.strftime("%Y-%m-%d %H:%M:%S") if c.date else ""
         })
-    
+
     return render_template("admin_capital_log.html", transactions=formatted_transactions)
 
 @app.route("/admin/capital/edit/<int:id>", methods=["POST"])
 def edit_capital(id):
     if session.get("role") != "admin":
         return redirect(url_for("admin_login"))
-        
+
     capital_item = Capital.query.get_or_404(id)
     amt_str = request.form.get("capital_amount", "0").replace(",", "").strip()
     note = request.form.get("capital_note", "").strip()
-    
+
     try:
         capital_item.amount = float(amt_str)
     except ValueError:
         pass
-        
+
     if note:
         capital_item.note = note
-        
+
     db.session.commit()
     return redirect(url_for("admin_capital_log"))
 
@@ -314,27 +322,27 @@ def edit_capital(id):
 def delete_capital(id):
     if session.get("role") != "admin":
         return redirect(url_for("admin_login"))
-        
+
     capital_item = Capital.query.get_or_404(id)
     db.session.delete(capital_item)
     db.session.commit()
-    
+
     return redirect(url_for("admin_capital_log"))
 
 @app.route("/admin/add_user", methods=["GET", "POST"])
 def add_user():
     if session.get("role") != "admin":
         return redirect(url_for("admin_login"))
-        
+
     if request.method == "POST":
         user_id = request.form.get("user_id", "").strip()
         name = request.form.get("name", "").strip()
         password = request.form.get("password", "").strip()
         role = request.form.get("role", "user")
-        
+
         if User.query.filter_by(user_id=user_id).first():
             return render_template("add_user.html", error="رقم التعريف مستخدم مسبقاً.")
-        
+
         if user_id and name:
             hashed_password = generate_password_hash(password) if password else ""
             new_user = User(
@@ -348,19 +356,19 @@ def add_user():
             return redirect(url_for("admin"))
         else:
             return render_template("add_user.html", error="يرجى ملء الحقول الإجبارية (معرف الحساب والاسم).")
-            
+
     return render_template("add_user.html")
 
 @app.route("/admin/delete_user/<int:id>")
 def delete_user(id):
     if session.get("role") != "admin":
         return redirect(url_for("admin_login"))
-        
+
     u = User.query.get_or_404(id)
     if u.role != "admin":
         db.session.delete(u)
         db.session.commit()
-        
+
     return redirect(url_for("admin"))
 
 # ----------------- 4. لوحة تحكم المسؤول (Staff Dashboard) -----------------
@@ -368,23 +376,23 @@ def delete_user(id):
 def staff_dashboard():
     if session.get("role") not in ["admin", "staff"]:
         return redirect(url_for("admin_login"))
-        
+
     filter_type = request.args.get("filter", "all")
     all_users_list = get_processed_users()
-    
+
     if filter_type == "debts":
         users_list = [u for u in all_users_list if u['Balance'] < 0]
     elif filter_type == "positive":
         users_list = [u for u in all_users_list if u['Balance'] > 0]
     else:
         users_list = all_users_list
-    
+
     total_debts = sum(u['Balance'] for u in all_users_list if u['Balance'] < 0)
     total_positive_balances = sum(u['Balance'] for u in all_users_list if u['Balance'] > 0)
     net_balance = total_positive_balances + total_debts
 
     return render_template(
-        "staff_dashboard.html", 
+        "staff_dashboard.html",
         users=users_list,
         total_debts=total_debts,
         total_positive_balances=total_positive_balances,
@@ -397,7 +405,7 @@ def staff_dashboard():
 def manage_agents():
     if session.get("role") not in ["admin", "staff"]:
         return redirect(url_for("admin_login"))
-    
+
     user_id_param = request.args.get("user_id", "").strip()
     if user_id_param:
         target_user = User.query.filter_by(user_id=user_id_param).first()
@@ -414,11 +422,11 @@ def manage_agents():
 def delete_agent(id):
     if session.get("role") not in ["admin", "staff"]:
         return redirect(url_for("admin_login"))
-    
+
     agent = Agent.query.get_or_404(id)
     db.session.delete(agent)
     db.session.commit()
-    
+
     return redirect(url_for("manage_agents"))
 
 # مسار حذف الاسم عن طريق AJAX مباشرة عند الضغط على زر X في القائمة المنسدلة
@@ -439,7 +447,7 @@ def delete_agent_by_name(name):
         db.session.delete(agent)
         db.session.commit()
         return {"success": True}
-    
+
     return {"success": False, "error": "Not found"}, 404
 
 # ----------------- 6. إدارة العمليات (تسجيل، تعديل، حذف) -----------------
@@ -453,30 +461,30 @@ def add_transaction(user_id):
         agent_name = request.form.get("agent_name", "").strip()
         if not agent_name:
             agent_name = session.get("user_name", "المسؤول")
-            
+
         if agent_name:
             existing_agent = Agent.query.filter_by(user_id=u.id, name=agent_name).first()
             if not existing_agent:
                 new_agent = Agent(user_id=u.id, name=agent_name)
                 db.session.add(new_agent)
                 db.session.commit()
-            
+
         trans_type = request.form.get("type", "")
-        
+
         amt_str = request.form.get("amount", "").strip()
         if not amt_str:
             amt_str = request.form.get("formatted_amount", "0")
         amt_str = amt_str.replace(",", "").strip()
-        
+
         try:
             amount = float(amt_str)
         except ValueError:
             amount = 0.0
 
         new_trans = Transaction(
-            user_id=u.id, 
-            agent_name=agent_name, 
-            trans_type=trans_type, 
+            user_id=u.id,
+            agent_name=agent_name,
+            trans_type=trans_type,
             amount=amount
         )
         db.session.add(new_trans)
@@ -491,7 +499,7 @@ def edit_transaction(index, user_id=None):
         return redirect(url_for("admin_login"))
 
     trans = Transaction.query.get_or_404(index)
-    
+
     if request.method == "POST":
         trans.trans_type = request.form.get("type", trans.trans_type)
         new_agent = request.form.get("agent_name", trans.agent_name).strip()
@@ -499,15 +507,15 @@ def edit_transaction(index, user_id=None):
             trans.agent_name = new_agent
             if not Agent.query.filter_by(user_id=trans.user_id, name=new_agent).first():
                 db.session.add(Agent(user_id=trans.user_id, name=new_agent))
-                
+
         amt_str = request.form.get("amount", "0").replace(",", "").strip()
         try:
             trans.amount = float(amt_str)
         except ValueError:
             pass
-            
+
         db.session.commit()
-        
+
         target_user = User.query.get(trans.user_id)
         if target_user:
             return redirect(url_for("user_dashboard", user_id=target_user.user_id))
@@ -538,20 +546,20 @@ def delete_transaction(index=None, id=None):
 def user_dashboard(user_id):
     if session.get("role") not in ["admin", "staff"]:
         return redirect(url_for("admin_login"))
-        
+
     u = User.query.filter_by(user_id=str(user_id).strip()).first()
     if not u:
         return "المستخدم غير موجود", 404
 
     total_balance = 0.0
     user_transactions = []
-    
+
     for t in u.transactions:
         if "سحب" in str(t.trans_type) or "(-)" in str(t.trans_type):
             total_balance -= float(t.amount or 0)
         else:
             total_balance += float(t.amount or 0)
-            
+
         user_transactions.append({
             "Row_Index": t.id,
             "Agent": t.agent_name if t.agent_name else "المدير العام",
@@ -585,7 +593,7 @@ def user_dashboard(user_id):
 def my_account():
     if session.get("role") != "user":
         return redirect(url_for("user_login"))
-        
+
     user_id = str(session["user_id"]).strip()
     u = User.query.filter_by(user_id=user_id).first()
 
@@ -627,13 +635,38 @@ def upload_profile_image(user_id):
     u = User.query.filter_by(user_id=str(user_id).strip()).first()
     if u and 'profile_image' in request.files:
         file = request.files['profile_image']
-        if file.filename != '':
-            filename = secure_filename(file.filename)
-            filename = f"user_{user_id}_{filename}"
-            file.save(os.path.join(UPLOAD_FOLDER, filename))
+        if file and file.filename != '':
+            api_key = os.environ.get("IMGBB_API_KEY", "").strip()
 
-            u.profile_image = filename
-            db.session.commit()
+            if api_key:
+                try:
+                    encoded_image = base64.b64encode(file.read()).decode("utf-8")
+                    response = requests.post(
+                        "https://api.imgbb.com/1/upload",
+                        data={
+                            "key": api_key,
+                            "image": encoded_image,
+                            "name": f"user_{user_id}"
+                        },
+                        timeout=20
+                    )
+                    result = response.json()
+                    if response.status_code == 200 and result.get("success"):
+                        u.profile_image = result["data"]["url"]
+                        db.session.commit()
+                        flash("تم رفع وحفظ الصورة سحابياً بنجاح", "success")
+                        return redirect(request.referrer or url_for("admin"))
+                    else:
+                        flash("تعذر رفع الصورة إلى الخدمة السحابية، يرجى المحاولة مرة أخرى", "warning")
+                except Exception:
+                    flash("حدث خطأ أثناء الاتصال بخدمة رفع الصور", "danger")
+            else:
+                # احتياطي للتشغيل المحلي عند عدم ضبط IMGBB_API_KEY
+                filename = secure_filename(file.filename)
+                filename = f"user_{user_id}_{filename}"
+                file.save(os.path.join(UPLOAD_FOLDER, filename))
+                u.profile_image = filename
+                db.session.commit()
 
     return redirect(request.referrer or url_for("admin"))
 
@@ -669,7 +702,7 @@ def change_password():
             existing_user = User.query.filter_by(user_id=new_username).first()
             if existing_user:
                 return render_template("change_password.html", error="اسم المستخدم الجديد مستخدم مسبقاً، اختر غيره", current_username=u.user_id)
-            
+
             u.user_id = new_username
             session["user_id"] = new_username
 
