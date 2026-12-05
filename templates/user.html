@@ -148,7 +148,11 @@
                         <div class="d-flex align-items-center gap-3 mb-3">
                             <div>
                                 {% if user.Profile_Image %}
-                                    <img src="{{ url_for('static', filename='uploads/' + user.Profile_Image) }}" class="rounded-circle" style="width: 55px; height: 55px; object-fit: cover; border: 2px solid #38bdf8;">
+                                    {% if user.Profile_Image.startswith('http://') or user.Profile_Image.startswith('https://') %}
+                                        <img src="{{ user.Profile_Image }}" class="rounded-circle" style="width: 55px; height: 55px; object-fit: cover; border: 2px solid #38bdf8;">
+                                    {% else %}
+                                        <img src="{{ url_for('static', filename='uploads/' + user.Profile_Image) }}" class="rounded-circle" style="width: 55px; height: 55px; object-fit: cover; border: 2px solid #38bdf8;">
+                                    {% endif %}
                                 {% else %}
                                     <div class="bg-secondary text-white rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 55px; height: 55px;">
                                         <i class="bi bi-person-fill fs-4"></i>
@@ -397,4 +401,4 @@
         }
     </script>
 </body>
-</html>  
+</html>
