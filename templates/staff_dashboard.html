@@ -244,9 +244,15 @@
                             <a href="{{ url_for('user_dashboard', user_id=u.User_ID) }}" class="user-grid-card">
                                 <div class="user-profile-row">
                                     {% if u.Profile_Image %}
-                                        <img src="{{ url_for('static', filename='uploads/' + u.Profile_Image) }}"
-                                             class="user-avatar-modern shift-avatar"
-                                             alt="{{ u.Name }}">
+                                        {% if u.Profile_Image.startswith('http://') or u.Profile_Image.startswith('https://') %}
+                                            <img src="{{ u.Profile_Image }}"
+                                                 class="user-avatar-modern shift-avatar"
+                                                 alt="{{ u.Name }}">
+                                        {% else %}
+                                            <img src="{{ url_for('static', filename='uploads/' + u.Profile_Image) }}"
+                                                 class="user-avatar-modern shift-avatar"
+                                                 alt="{{ u.Name }}">
+                                        {% endif %}
                                     {% else %}
                                         <div class="user-avatar-modern shift-avatar text-info">
                                             <i class="fa-regular fa-user fs-5"></i>

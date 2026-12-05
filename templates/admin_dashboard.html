@@ -297,7 +297,11 @@
                                         <div class="w-100">
                                             <div class="user-profile-row">
                                                 {% if u.Profile_Image %}
-                                                    <img src="{{ url_for('static', filename='uploads/' + u.Profile_Image) }}" class="rounded-circle shadow flex-shrink-0 shift-avatar" style="width: 46px; height: 46px; object-fit: cover; border: 2px solid #facc15;">
+                                                    {% if u.Profile_Image.startswith('http://') or u.Profile_Image.startswith('https://') %}
+                                                        <img src="{{ u.Profile_Image }}" class="rounded-circle shadow flex-shrink-0 shift-avatar" style="width: 46px; height: 46px; object-fit: cover; border: 2px solid #facc15;">
+                                                    {% else %}
+                                                        <img src="{{ url_for('static', filename='uploads/' + u.Profile_Image) }}" class="rounded-circle shadow flex-shrink-0 shift-avatar" style="width: 46px; height: 46px; object-fit: cover; border: 2px solid #facc15;">
+                                                    {% endif %}
                                                 {% else %}
                                                     <div class="bg-secondary text-white rounded-circle d-inline-flex align-items-center justify-content-center shadow flex-shrink-0 shift-avatar" style="width: 46px; height: 46px; border: 2px solid #334155;">
                                                         <i class="fa-solid fa-user fs-6"></i>
