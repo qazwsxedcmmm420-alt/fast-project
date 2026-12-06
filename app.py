@@ -233,21 +233,31 @@ def backup_database():
     output.write('\ufeff')
     writer = csv.writer(output)
 
-    writer.writerow(['--- سجل المعاملات والعمليات ---'])
-    writer.writerow(['Transaction ID', 'User ID (Username)', 'Client Name', 'Agent Name', 'Transaction Type', 'Amount', 'Date'])
+    users = User.query.filter_by(role='user').order_by(User.id.asc()).all()
 
-    transactions = Transaction.query.all()
-    for t in transactions:
-        client = User.query.get(t.user_id)
-        client_id = client.user_id if client else "Unknown"
-        client_name = client.name if client else "Unknown"
-        writer.writerow([t.id, client_id, client_name, t.agent_name, t.trans_type, t.amount, t.date])
+    for u in users:
+        writer.writerow([f"المستخدم: {u.name}", f"User ID: {u.user_id}"])
+        writer.writerow(['Transaction ID', 'Agent Name', 'Transaction Type', 'Amount', 'Date'])
 
-    writer.writerow([])
+        user_transactions = (
+            Transaction.query.filter_by(user_id=u.id)
+            .order_by(Transaction.date.asc(), Transaction.id.asc())
+            .all()
+        )
+
+        if user_transactions:
+            for t in user_transactions:
+                writer.writerow([t.id, t.agent_name, t.trans_type, t.amount, t.date])
+        else:
+            writer.writerow(['-', '-', 'لا توجد عمليات مسجلة', 0, '-'])
+
+        # فاصل من صفين فارغين بين كل مستخدم والذي يليه
+        writer.writerow([])
+        writer.writerow([])
 
     writer.writerow(['--- سجل رأس المال ---'])
     writer.writerow(['Capital ID', 'Amount', 'Note', 'Date'])
-    capitals = Capital.query.all()
+    capitals = Capital.query.order_by(Capital.id.asc()).all()
     for c in capitals:
         writer.writerow([c.id, c.amount, c.note, c.date])
 
@@ -255,7 +265,7 @@ def backup_database():
 
     return Response(
         output.getvalue(),
-        mimetype="text/csv",
+        mimetype="text/csv; charset=utf-8",
         headers={"Content-Disposition": "attachment;filename=financial_full_backup.csv"}
     )
 
