@@ -138,14 +138,14 @@
         .card-positive::after { background-color: #22c55e; }
         .card-negative::after { background-color: #ef4444; }
         .card-gift::after { background-color: #f59e0b; }
-        
+
         .trans-info {
             display: flex;
             align-items: center;
             gap: 12px;
         }
-        
-        /* تصميم دائرة الاختيار */
+
+        /* تصميم دائرة الاختيار: تبدأ فارغة بدون علامة صح أو خط شطب */
         .custom-checkbox {
             width: 24px;
             height: 24px;
@@ -165,7 +165,7 @@
             transition: color 0.2s ease;
         }
 
-        /* حالة التحديد */
+        /* حالة التحديد عند ضغط المستخدم فقط */
         .transaction-card.checked .custom-checkbox {
             background-color: #10b981;
             border-color: #10b981;
@@ -228,7 +228,7 @@
 </head>
 <body class="px-3 pt-2">
     <div class="container" style="max-width: 500px;">
-        
+
         <div class="header-section">
             <div>
                 <div class="welcome-text">مرحباً بعودتك،</div>
@@ -249,7 +249,7 @@
             </div>
         </div>
 
-        <!-- كارد الرصيد المتاح مع التلوين التلقائي حسب القيمة (أخضر إذا موجب أو صفر، أحمر إذا سالب) -->
+        <!-- كارد الرصيد المتاح مع التلوين التلقائي حسب القيمة -->
         <div class="balance-main-card">
             <div class="balance-title" id="balance-title-text">الرصيد المتاح</div>
             <div class="balance-value {% if user.Balance >= 0 %}text-positive{% else %}text-negative{% endif %}" id="balance-display-val" style="direction: ltr;">
@@ -270,7 +270,11 @@
                     {% if "هدية" not in t.Type and "Gift" not in t.Type %}
                         {% set main_has_items.found = true %}
                         {% set is_dep = 'سحب' not in t.Type and '(-)' not in t.Type %}
-                        <div class="transaction-card {% if is_dep %}card-positive{% else %}card-negative{% endif %}" id="trans-main-{{ loop.index }}">
+                        {% set amt = t.Amount if t.Amount is defined and t.Amount is not none else (t.amount if t.amount is defined and t.amount is not none else 0) %}
+                        {% set card_key = 'tx_checked_' ~ user.User_ID ~ '_main_' ~ (t.Date|replace(' ', '_')|replace(':', '_')) ~ '_' ~ (amt|string) %}
+                        <div class="transaction-card {% if is_dep %}card-positive{% else %}card-negative{% endif %}"
+                             id="trans-main-{{ loop.index }}"
+                             data-storage-key="{{ card_key }}">
                             <div class="trans-info">
                                 <div class="custom-checkbox" onclick="toggleCheck('trans-main-{{ loop.index }}')">
                                     <i class="fa-solid fa-check"></i>
@@ -284,20 +288,19 @@
                                 </div>
                             </div>
                             <div class="trans-amount {% if is_dep %}amount-positive{% else %}amount-negative{% endif %}">
-                                {% set amt = t.Amount if t.Amount is defined and t.Amount is not none else (t.amount if t.amount is defined and t.amount is not none else 0) %}
                                 ${{ "{:,.0f}".format(amt|float) }}{% if is_dep %}+{% else %}-{% endif %}
                             </div>
                         </div>
                     {% endif %}
                 {% endfor %}
             {% endif %}
-            
+
             {% if not main_has_items.found %}
                 <div class="text-center text-muted py-5">لا توجد عمليات اساسية مسجلة حتى الآن</div>
             {% endif %}
         </div>
 
-        <!-- قائمة رصيد الهدايا (مخفية افتراضياً وتظهر عند الضغط) -->
+        <!-- قائمة رصيد الهدايا -->
         <div class="transactions-list" id="list-gifts" style="display: none;">
             {% set gift_has_items = namespace(found=false) %}
             {% set gift_total = namespace(val=0) %}
@@ -307,7 +310,10 @@
                         {% set gift_has_items.found = true %}
                         {% set amt = t.Amount if t.Amount is defined and t.Amount is not none else (t.amount if t.amount is defined and t.amount is not none else 0) %}
                         {% set gift_total.val = gift_total.val + amt|float %}
-                        <div class="transaction-card card-gift" id="trans-gift-{{ loop.index }}">
+                        {% set card_key = 'tx_checked_' ~ user.User_ID ~ '_gift_' ~ (t.Date|replace(' ', '_')|replace(':', '_')) ~ '_' ~ (amt|string) %}
+                        <div class="transaction-card card-gift"
+                             id="trans-gift-{{ loop.index }}"
+                             data-storage-key="{{ card_key }}">
                             <div class="trans-info">
                                 <div class="custom-checkbox" onclick="toggleCheck('trans-gift-{{ loop.index }}')">
                                     <i class="fa-solid fa-check"></i>
@@ -336,10 +342,8 @@
     </div>
 
     <script>
-        // احفظ المجموع الإجمالي للهدايا ورصيد المستخدم الأساسي للاستخدام في التبديل
         const userMainBalance = "${{ "{:,.0f}".format(user.Balance) }}";
-        
-        // حساب إجمالي الهدايا ديناميكياً من الصفحة
+
         let totalGiftsVal = 0;
         {% set calc_gift = namespace(total=0) %}
         {% if transactions %}
@@ -369,7 +373,6 @@
                 listGifts.style.display = "block";
                 balanceTitle.innerText = "إجمالي رصيد الهدايا";
                 balanceVal.innerText = "$" + totalGiftsVal;
-                // الهدايا دائماً موجبة، نضمن لونها الأخضر
                 balanceVal.className = "balance-value text-positive";
                 sectionTitle.innerText = "سجل الهدايا والمكافآت";
                 badgeCount.innerText = "هدايا";
@@ -380,7 +383,6 @@
                 listMain.style.display = "block";
                 balanceTitle.innerText = "الرصيد المتاح";
                 balanceVal.innerText = userMainBalance;
-                // إعادة اللون بناءً على قيمة رصيد المستخدم الأساسي
                 {% if user.Balance >= 0 %}
                 balanceVal.className = "balance-value text-positive";
                 {% else %}
@@ -393,16 +395,25 @@
 
         function toggleCheck(cardId) {
             const card = document.getElementById(cardId);
+            if (!card) return;
             card.classList.toggle('checked');
             const isChecked = card.classList.contains('checked');
-            localStorage.setItem(cardId, isChecked);
+            const storageKey = card.getAttribute('data-storage-key');
+            if (storageKey) {
+                if (isChecked) {
+                    localStorage.setItem(storageKey, 'true');
+                } else {
+                    localStorage.removeItem(storageKey);
+                }
+            }
         }
 
         document.addEventListener("DOMContentLoaded", function() {
             const cards = document.querySelectorAll('.transaction-card');
             cards.forEach(card => {
-                const cardId = card.id;
-                if (localStorage.getItem(cardId) === 'true') {
+                card.classList.remove('checked');
+                const storageKey = card.getAttribute('data-storage-key');
+                if (storageKey && localStorage.getItem(storageKey) === 'true') {
                     card.classList.add('checked');
                 }
             });
