@@ -11,6 +11,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "super_secret_key_123")
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
 
 # رابط الاتصال بقاعدة بيانات MySQL
 app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get("DATABASE_URL", "mysql+pymysql://root:password@localhost/deposit_app")
@@ -120,6 +121,7 @@ def user_login():
         u = User.query.filter_by(user_id=user_id).first()
 
         if u and u.role == "user":
+            session.permanent = True
             session["user_db_id"] = u.id
             session["user_id"] = u.user_id
             session["user_name"] = u.name
